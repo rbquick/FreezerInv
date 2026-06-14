@@ -2,6 +2,21 @@
 // It uses @Binding to pass data back, and supports both add and edit modes.
 import SwiftUI
 
+// Helper to provide a Binding in previews
+struct StatefulPreviewWrapper<Value, Content: View>: View {
+    @State private var value: Value
+    private let content: (Binding<Value>) -> Content
+
+    init(_ value: Value, @ViewBuilder content: @escaping (Binding<Value>) -> Content) {
+        _value = State(initialValue: value)
+        self.content = content
+    }
+
+    var body: some View {
+        content($value)
+    }
+}
+
 struct FreezerItemSheet: View {
     @Binding var item: FreezerItem
     var isEditing: Bool
@@ -36,4 +51,11 @@ struct FreezerItemSheet: View {
     }
 }
 
-
+#Preview {
+    @Previewable @State var previewItem: FreezerItem = FreezerItem(itemNR: 0, description: "", date: Date(), quantity: 1, shelf: "")
+    AnyView(
+        StatefulPreviewWrapper(previewItem) { binding in
+            FreezerItemSheet(item: binding, isEditing: false, onSave: {}, onCancel: {})
+        }
+    )
+}

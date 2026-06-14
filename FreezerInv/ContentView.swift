@@ -64,48 +64,21 @@ struct ContentView: View {
                 }
             }
             .sheet(isPresented: $isShowingSheet) {
-                NavigationStack {
-                    Form {
-                        Section(header: Text("Description")) {
-                            TextField("Description", text: $draftItem.description)
+                FreezerItemSheet(
+                    item: $draftItem,
+                    isEditing: editingItemNR != nil,
+                    onSave: {
+                        if editingItemNR != nil {
+                            viewModel.updateItem(draftItem)
+                        } else {
+                            viewModel.addItem(draftItem)
                         }
-                        Section(header: Text("Date")) {
-                            DatePicker("Date", selection: $draftItem.date, displayedComponents: .date)
-                        }
-                        Section(header: Text("Number")) {
-                            Stepper(value: $draftItem.itemNR, in: 0...100) {
-                                               Text("\(draftItem.itemNR)")
-                                           }
-                        }
-                        Section(header: Text("Quantity")) {
-                            Stepper(value: $draftItem.quantity, in: 1...100) {
-                                Text("\(draftItem.quantity)")
-                            }
-                        }
-                        Section(header: Text("Shelf")) {
-                            TextField("Shelf", text: $draftItem.shelf)
-                        }
+                        isShowingSheet = false
+                    },
+                    onCancel: {
+                        isShowingSheet = false
                     }
-                    .navigationTitle(editingItemNR == nil ? "Add Item" : "Edit Item")
-                    .toolbar {
-                        ToolbarItem(placement: .cancellationAction) {
-                            Button("Cancel") {
-                                isShowingSheet = false
-                            }
-                        }
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Save") {
-                                if let editingNR = editingItemNR {
-                                    viewModel.updateItem(draftItem)
-                                } else {
-                                    viewModel.addItem(draftItem)
-                                }
-                                isShowingSheet = false
-                            }
-                            .disabled(draftItem.description.isEmpty || draftItem.shelf.isEmpty)
-                        }
-                    }
-                }
+                )
             }
         }
     }
