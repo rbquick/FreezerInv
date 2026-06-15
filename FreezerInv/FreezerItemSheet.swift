@@ -28,15 +28,17 @@ struct FreezerItemSheet: View {
     var body: some View {
         NavigationView {
             Form {
-                Stepper(value: $item.itemNR, in: 0...1000000) {
-                    Text("Item Number: \(item.itemNR)")
-                }
+                
                 TextField("Description", text: $item.description)
+                Stepper(value: $item.itemNR, in: 0...1000000) {
+                                    Text("Item Number: \(item.itemNR)")
+                                }
+                TextField("Shelf", text: $item.shelf)
                 DatePicker("Date", selection: $item.date, displayedComponents: .date)
                 Stepper(value: $item.quantity, in: 1...1000) {
                     Text("Quantity: \(item.quantity)")
                 }
-                TextField("Shelf", text: $item.shelf)
+               
             }
             .navigationTitle(isEditing ? "Edit Item" : "Add Item")
             .toolbar {

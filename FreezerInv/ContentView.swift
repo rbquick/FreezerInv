@@ -62,6 +62,14 @@ struct ContentView: View {
                         Image(systemName: "plus")
                     }
                 }
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    if let url = viewModel.exportCSVURL {
+                        ShareLink(item: url) {
+                            Image(systemName: "square.and.arrow.up")
+                        }
+                        .accessibilityLabel("Share CSV")
+                    }
+                }
             }
             .sheet(isPresented: $isShowingSheet) {
                 FreezerItemSheet(
@@ -143,3 +151,4 @@ private let dateFormatter: DateFormatter = {
     ]
     return ContentView(viewModel: viewModel)
 }
+

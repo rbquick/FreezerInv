@@ -8,7 +8,6 @@
 import SwiftUI
 import Foundation
 import Combine
-import CloudKit
 
 class FreezerInventoryViewModel: ObservableObject {
     @Published var items: [FreezerItem] = []
@@ -21,28 +20,20 @@ class FreezerInventoryViewModel: ObservableObject {
 
     private var csvFileURL: URL? {
         let fileManager = FileManager.default
-
-        // Try iCloud Drive (default container)
-        if let containerURL = fileManager.url(forUbiquityContainerIdentifier: nil) {
-            let freezerURL = containerURL
-                .appendingPathComponent("Documents")
-                .appendingPathComponent(freezerFolderName)
-            if !fileManager.fileExists(atPath: freezerURL.path) {
-                try? fileManager.createDirectory(at: freezerURL, withIntermediateDirectories: true)
-            }
-            return freezerURL.appendingPathComponent(csvFileName)
-        }
-
-        // Fallback to local Documents if iCloud container is unavailable
+        // Always use on-device Documents/freezer/items.csv
         if let localDocs = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first {
             let freezerURL = localDocs.appendingPathComponent(freezerFolderName)
+            print(freezerURL)
             if !fileManager.fileExists(atPath: freezerURL.path) {
                 try? fileManager.createDirectory(at: freezerURL, withIntermediateDirectories: true)
             }
             return freezerURL.appendingPathComponent(csvFileName)
         }
-
         return nil
+    }
+    // Public accessor for sharing/export
+    var exportCSVURL: URL? {
+        csvFileURL
     }
     
     private func iso8601String(from date: Date) -> String {
