@@ -9,21 +9,32 @@ import SwiftUI
 import Combine
 
 struct ContentView: View {
-    @StateObject var viewModel: FreezerInventoryViewModel
+    @StateObject var viewModel = FreezerInventoryViewModel()
     @State private var draftItem: FreezerItem = FreezerItem(itemNR: 0, description: "", date: Date(), quantity: 1, shelf: "")
     @State private var isShowingSheet = false
     @State private var editingItemNR: Int? = nil
+    
 
-    init(viewModel: FreezerInventoryViewModel = FreezerInventoryViewModel()) {
-        _viewModel = StateObject(wrappedValue: viewModel)
-    }
+//    init(viewModel: FreezerInventoryViewModel = FreezerInventoryViewModel()) {
+//        _viewModel = StateObject(wrappedValue: viewModel)
+//    }
 
     var body: some View {
         NavigationStack {
             VStack {
-                TextField("Search", text: $viewModel.searchText)
-                    .textFieldStyle(.roundedBorder)
-                    .padding(.horizontal)
+                HStack {
+                    Image(systemName: "magnifyingglass")
+                    TextField("Search", text: $viewModel.searchText)
+                        .textFieldStyle(.roundedBorder)
+                        .padding(.horizontal)
+           
+                    Button(action:  {
+                        viewModel.searchText = ""
+                    }) {
+                        Image(systemName: "x.circle")
+                            .foregroundColor(.black)
+                    }
+                }
                 List {
                     ForEach(viewModel.filteredItems) { item in
                         VStack(alignment: .leading) {
@@ -48,6 +59,7 @@ struct ContentView: View {
                         viewModel.deleteItems(at: indices)
                     }
                 }
+                
             }
             .navigationTitle("Freezer Inventory")
             .toolbar {
@@ -62,14 +74,14 @@ struct ContentView: View {
                         Image(systemName: "plus")
                     }
                 }
-                ToolbarItem(placement: .navigationBarTrailing) {
-                    if let url = viewModel.exportCSVURL {
-                        ShareLink(item: url) {
-                            Image(systemName: "square.and.arrow.up")
-                        }
-                        .accessibilityLabel("Share CSV")
-                    }
-                }
+//                ToolbarItem(placement: .navigationBarTrailing) {
+//                    if let url = viewModel.exportCSVURL {
+//                        ShareLink(item: url) {
+//                            Image(systemName: "square.and.arrow.up")
+//                        }
+//                        .accessibilityLabel("Share CSV")
+//                    }
+//                }
             }
             .sheet(isPresented: $isShowingSheet) {
                 FreezerItemSheet(
@@ -86,7 +98,7 @@ struct ContentView: View {
                     onCancel: {
                         isShowingSheet = false
                     }
-                )
+                ).environmentObject(viewModel)
             }
         }
     }
@@ -144,11 +156,12 @@ private let dateFormatter: DateFormatter = {
 
 #Preview {
     let viewModel = FreezerInventoryViewModel()
-    viewModel.items = [
-        FreezerItem(itemNR: 1, description: "Chicken Thighs", date: Date(), quantity: 2, shelf: "Top"),
-        FreezerItem(itemNR: 2, description: "Beef Stew", date: Date().addingTimeInterval(-86400), quantity: 1, shelf: "Middle"),
-        FreezerItem(itemNR: 3, description: "Fish Fillets", date: Date().addingTimeInterval(-172800), quantity: 3, shelf: "Bottom")
-    ]
-    return ContentView(viewModel: viewModel)
+//    viewModel.items = [
+//        FreezerItem(itemNR: 1, description: "Chicken Thighs", date: Date(), quantity: 2, shelf: "Top"),
+//        FreezerItem(itemNR: 2, description: "Beef Stew", date: Date().addingTimeInterval(-86400), quantity: 1, shelf: "Middle"),
+//        FreezerItem(itemNR: 3, description: "Fish Fillets", date: Date().addingTimeInterval(-172800), quantity: 3, shelf: "Bottom")
+//    ]
+    return ContentView()
+        .environmentObject(viewModel)
 }
 

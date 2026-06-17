@@ -14,6 +14,8 @@ class FreezerInventoryViewModel: ObservableObject {
 
     // For searching
     @Published var searchText: String = ""
+    @Published var searchDesc: String = ""
+    private var uniqueDesc: [String] = []
     
     private let freezerFolderName = "freezer"
     private let csvFileName = "items.csv"
@@ -23,7 +25,7 @@ class FreezerInventoryViewModel: ObservableObject {
         // Always use on-device Documents/freezer/items.csv
         if let localDocs = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first {
             let freezerURL = localDocs.appendingPathComponent(freezerFolderName)
-            print(freezerURL)
+//            print(freezerURL)
             if !fileManager.fileExists(atPath: freezerURL.path) {
                 try? fileManager.createDirectory(at: freezerURL, withIntermediateDirectories: true)
             }
@@ -81,7 +83,12 @@ class FreezerInventoryViewModel: ObservableObject {
                 let shelf = parts[5]
                 return FreezerItem(id: id, itemNR: itemNR, description: description, date: date, quantity: quantity, shelf: shelf)
             }
-            self.items = items
+            self.items = items.sorted { lhs, rhs in
+                if lhs.description.localizedCaseInsensitiveCompare(rhs.description) == .orderedSame {
+                    return lhs.date < rhs.date
+                }
+                return lhs.description.localizedCaseInsensitiveCompare(rhs.description) == .orderedAscending
+            }
         } catch {
             print("Failed to load CSV: \(error)")
         }
@@ -89,19 +96,41 @@ class FreezerInventoryViewModel: ObservableObject {
 
     // Computed property for filtered items
     var filteredItems: [FreezerItem] {
+        let base: [FreezerItem]
         if searchText.isEmpty {
-            return items
+            base = items
         } else {
-            return items.filter { item in
+            base = items.filter { item in
                 item.description.localizedCaseInsensitiveContains(searchText) ||
                 item.shelf.localizedCaseInsensitiveContains(searchText)
             }
         }
+        return base.sorted { lhs, rhs in
+            if lhs.description.localizedCaseInsensitiveCompare(rhs.description) == .orderedSame {
+                return lhs.date < rhs.date
+            }
+            return lhs.description.localizedCaseInsensitiveCompare(rhs.description) == .orderedAscending
+        }
     }
-
+    var uniqueDescSet: [String] {
+        if searchDesc.isEmpty {
+            return []
+        } else {
+            return uniqueDesc.filter{ item in
+                item.description.localizedCaseInsensitiveContains(searchDesc) ||
+                item.localizedCaseInsensitiveContains(searchDesc)
+            }
+        }
+    }
     // Add item
     func addItem(_ item: FreezerItem) {
         items.append(item)
+        items.sort { lhs, rhs in
+            if lhs.description.localizedCaseInsensitiveCompare(rhs.description) == .orderedSame {
+                return lhs.date < rhs.date
+            }
+            return lhs.description.localizedCaseInsensitiveCompare(rhs.description) == .orderedAscending
+        }
         saveItemsToCSV()
     }
 
@@ -112,6 +141,7 @@ class FreezerInventoryViewModel: ObservableObject {
     }
         func deleteItems(at offsets: IndexSet) {
             items.remove(atOffsets: offsets)
+            saveItemsToCSV()
         }
 
     // Update an existing item (by id)
@@ -128,13 +158,19 @@ class FreezerInventoryViewModel: ObservableObject {
     }
 
     // Get all unique descriptions (for suggestions)
-    var allDescriptions: [String] {
-        Array(Set(items.map { $0.description })).sorted()
+    func uniqueDescCreate() -> [String] {
+       Array(Set(items.map { $0.description })).sorted()
     }
     
     init() {
         ensureCSVFileExists()
-        loadItemsFromCSV()
+        _ = Task {
+            await MainActor.run {
+                loadItemsFromCSV()
+                self.uniqueDesc = self.uniqueDescCreate()
+            }
+        }
+        
     }
 }
 
