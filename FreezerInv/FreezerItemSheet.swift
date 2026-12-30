@@ -58,9 +58,6 @@ struct FreezerItemSheet: View {
                 }
 
                 TextField("Shelf", text: $item.shelf)
-                Stepper(value: $item.quantity, in: 1...1000) {
-                    Text("Quantity: \(item.quantity)")
-                }
             }
             .navigationTitle(isEditing ? "Edit Item" : "Add Item")
             .toolbar {

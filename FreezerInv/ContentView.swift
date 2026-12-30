@@ -30,11 +30,11 @@ struct ContentView: View {
                             )
                         )
                         .contentShape(.rect)
-//                        .onTapGesture {
-//                            draftItem = item
-//                            editingItemID = item.id
-//                            isShowingSheet = true
-//                        }
+                        .onTapGesture {
+                            draftItem = item
+                            editingItemID = item.id
+                            isShowingSheet = true
+                        }
                     }
                     .onDelete { indices in
                         viewModel.deleteItems(at: indices)
