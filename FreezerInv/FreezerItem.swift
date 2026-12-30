@@ -9,9 +9,7 @@ import Foundation
 
 struct FreezerItem: Identifiable, Codable, Equatable {
     var id: UUID = UUID()
-    var itemNR: Int
     var description: String
-    var date: Date
     var quantity: Int
     var shelf: String
 }

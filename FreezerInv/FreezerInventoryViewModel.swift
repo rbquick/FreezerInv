@@ -1,64 +1,50 @@
-//
-//  FreezerInventoryViewModel.swift
-//  FreezerInv
-//
-//  Created by Brian Quick on 2026-06-07.
-//
-
 import SwiftUI
 import Foundation
 import Combine
 
 class FreezerInventoryViewModel: ObservableObject {
     @Published var items: [FreezerItem] = []
+    @Published var searchText = ""
+    @Published var searchDesc = ""
 
-    // For searching
-    @Published var searchText: String = ""
-    @Published var searchDesc: String = ""
     private var uniqueDesc: [String] = []
-    
     private let freezerFolderName = "freezer"
     private let csvFileName = "items.csv"
 
     private var csvFileURL: URL? {
         let fileManager = FileManager.default
-        // Always use on-device Documents/freezer/items.csv
-        if let localDocs = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first {
-            let freezerURL = localDocs.appendingPathComponent(freezerFolderName)
-//            print(freezerURL)
-            if !fileManager.fileExists(atPath: freezerURL.path) {
-                try? fileManager.createDirectory(at: freezerURL, withIntermediateDirectories: true)
-            }
-            return freezerURL.appendingPathComponent(csvFileName)
+        guard let documentsURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            return nil
         }
-        return nil
+
+        let freezerURL = documentsURL.appendingPathComponent(freezerFolderName)
+        if !fileManager.fileExists(atPath: freezerURL.path) {
+            try? fileManager.createDirectory(at: freezerURL, withIntermediateDirectories: true)
+        }
+        return freezerURL.appendingPathComponent(csvFileName)
     }
-    // Public accessor for sharing/export
+
     var exportCSVURL: URL? {
         csvFileURL
     }
-    
-    private func iso8601String(from date: Date) -> String {
-        ISO8601DateFormatter().string(from: date)
-    }
-    
+
     private func ensureCSVFileExists() {
-        guard let fileURL = csvFileURL else { return }
-        let fileManager = FileManager.default
-        if !fileManager.fileExists(atPath: fileURL.path) {
-            let header = "id,itemNR,description,date,quantity,shelf\n"
-            do {
-                try header.write(to: fileURL, atomically: true, encoding: .utf8)
-            } catch {
-                print("Failed to create initial CSV: \(error)")
-            }
+        guard let fileURL = csvFileURL,
+              !FileManager.default.fileExists(atPath: fileURL.path) else { return }
+
+        do {
+            try "id,description,quantity,shelf\n".write(to: fileURL, atomically: true, encoding: .utf8)
+        } catch {
+            print("Failed to create initial CSV: \(error)")
         }
     }
-    
+
     private func saveItemsToCSV() {
         guard let fileURL = csvFileURL else { return }
-        let header = "id,itemNR,description,date,quantity,shelf\n"
-        let rows = items.map { "\($0.id.uuidString),\($0.itemNR),\($0.description),\(iso8601String(from: $0.date)),\($0.quantity),\($0.shelf)" }
+        let header = "id,description,quantity,shelf\n"
+        let rows = items.map {
+            "\($0.id.uuidString),\($0.description),\($0.quantity),\($0.shelf)"
+        }
         let csvString = header + rows.joined(separator: "\n")
         do {
             try csvString.write(to: fileURL, atomically: true, encoding: .utf8)
@@ -66,111 +52,108 @@ class FreezerInventoryViewModel: ObservableObject {
             print("Failed to save CSV: \(error)")
         }
     }
-    
+
     private func loadItemsFromCSV() {
-        guard let fileURL = csvFileURL, FileManager.default.fileExists(atPath: fileURL.path) else { return }
+        guard let fileURL = csvFileURL,
+              FileManager.default.fileExists(atPath: fileURL.path) else { return }
+
         do {
             let csvString = try String(contentsOf: fileURL, encoding: .utf8)
-            let lines = csvString.components(separatedBy: "\n").dropFirst() // drop header
-            let items: [FreezerItem] = lines.compactMap { line in
+            let lines = csvString.components(separatedBy: "\n")
+            guard let header = lines.first else { return }
+            let isLegacyFormat = header.contains("itemNR") && header.contains("date")
+
+            let loadedItems = lines.dropFirst().compactMap { line -> FreezerItem? in
                 let parts = line.components(separatedBy: ",")
-                guard parts.count == 6,
+                let descriptionIndex = isLegacyFormat ? 2 : 1
+                let quantityIndex = isLegacyFormat ? 4 : 2
+                let shelfIndex = isLegacyFormat ? 5 : 3
+
+                guard parts.count > shelfIndex,
                       let id = UUID(uuidString: parts[0]),
-                      let itemNR = Int(parts[1]),
-                      let date = ISO8601DateFormatter().date(from: parts[3]),
-                      let quantity = Int(parts[4]) else { return nil }
-                let description = parts[2]
-                let shelf = parts[5]
-                return FreezerItem(id: id, itemNR: itemNR, description: description, date: date, quantity: quantity, shelf: shelf)
+                      let quantity = Int(parts[quantityIndex]) else { return nil }
+
+                return FreezerItem(
+                    id: id,
+                    description: parts[descriptionIndex],
+                    quantity: quantity,
+                    shelf: parts[shelfIndex]
+                )
             }
-            self.items = items.sorted { lhs, rhs in
-                if lhs.description.localizedCaseInsensitiveCompare(rhs.description) == .orderedSame {
-                    return lhs.date < rhs.date
-                }
-                return lhs.description.localizedCaseInsensitiveCompare(rhs.description) == .orderedAscending
+            items = loadedItems.sorted {
+                $0.description.localizedCaseInsensitiveCompare($1.description) == .orderedAscending
             }
         } catch {
             print("Failed to load CSV: \(error)")
         }
     }
 
-    // Computed property for filtered items
     var filteredItems: [FreezerItem] {
-        let base: [FreezerItem]
-        if searchText.isEmpty {
-            base = items
-        } else {
-            base = items.filter { item in
-                item.description.localizedCaseInsensitiveContains(searchText) ||
-                item.shelf.localizedCaseInsensitiveContains(searchText)
+        let base = searchText.isEmpty
+            ? items
+            : items.filter {
+                $0.description.localizedCaseInsensitiveContains(searchText) ||
+                $0.shelf.localizedCaseInsensitiveContains(searchText)
             }
+
+        return base.sorted {
+            $0.description.localizedCaseInsensitiveCompare($1.description) == .orderedAscending
         }
-        return base.sorted { lhs, rhs in
-            if lhs.description.localizedCaseInsensitiveCompare(rhs.description) == .orderedSame {
-                return lhs.date < rhs.date
-            }
-            return lhs.description.localizedCaseInsensitiveCompare(rhs.description) == .orderedAscending
-        }
-    }
-    var uniqueDescSet: [String] {
-        if searchDesc.isEmpty {
-            return []
-        } else {
-            return uniqueDesc.filter{ item in
-                item.description.localizedCaseInsensitiveContains(searchDesc) ||
-                item.localizedCaseInsensitiveContains(searchDesc)
-            }
-        }
-    }
-    // Add item
-    func addItem(_ item: FreezerItem) {
-        items.append(item)
-        items.sort { lhs, rhs in
-            if lhs.description.localizedCaseInsensitiveCompare(rhs.description) == .orderedSame {
-                return lhs.date < rhs.date
-            }
-            return lhs.description.localizedCaseInsensitiveCompare(rhs.description) == .orderedAscending
-        }
-        saveItemsToCSV()
     }
 
-    // Remove item by id
+    var uniqueDescSet: [String] {
+        guard !searchDesc.isEmpty else { return [] }
+        return uniqueDesc.filter {
+            $0.localizedCaseInsensitiveContains(searchDesc)
+        }
+    }
+
+    func addItem(_ item: FreezerItem) {
+        items.append(item)
+        sortItems()
+        saveItemsToCSV()
+        uniqueDesc = uniqueDescCreate()
+    }
+
     func removeItem(withId id: UUID) {
         items.removeAll { $0.id == id }
         saveItemsToCSV()
     }
-        func deleteItems(at offsets: IndexSet) {
-            items.remove(atOffsets: offsets)
-            saveItemsToCSV()
-        }
 
-    // Update an existing item (by id)
+    func deleteItems(at offsets: IndexSet) {
+        items.remove(atOffsets: offsets)
+        saveItemsToCSV()
+        uniqueDesc = uniqueDescCreate()
+    }
+
     func updateItem(_ newItem: FreezerItem) {
-        if let idx = items.firstIndex(where: { $0.id == newItem.id }) {
-            items[idx] = newItem
+        if let index = items.firstIndex(where: { $0.id == newItem.id }) {
+            items[index] = newItem
+            sortItems()
             saveItemsToCSV()
+            uniqueDesc = uniqueDescCreate()
         }
     }
 
-    // Find most recent shelf for a description
-    func lastShelf(forDescription desc: String) -> String? {
-        items.last(where: { $0.description == desc })?.shelf
+    func lastShelf(forDescription description: String) -> String? {
+        items.last(where: { $0.description == description })?.shelf
     }
 
-    // Get all unique descriptions (for suggestions)
     func uniqueDescCreate() -> [String] {
-       Array(Set(items.map { $0.description })).sorted()
+        Array(Set(items.map(\.description))).sorted()
     }
-    
+
+    private func sortItems() {
+        items.sort {
+            $0.description.localizedCaseInsensitiveCompare($1.description) == .orderedAscending
+        }
+    }
+
     init() {
         ensureCSVFileExists()
-        _ = Task {
-            await MainActor.run {
-                loadItemsFromCSV()
-                self.uniqueDesc = self.uniqueDescCreate()
-            }
+        Task { @MainActor in
+            loadItemsFromCSV()
+            uniqueDesc = uniqueDescCreate()
         }
-        
     }
 }
-
