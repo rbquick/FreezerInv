@@ -22,19 +22,25 @@ struct ItemDisplay: View {
             }
             .font(.subheadline)
             HStack {
-                Button("Add one", systemImage: "plus") {
-                    if initialQuantity == nil {
-                        initialQuantity = item.quantity
+                HStack {
+                    Button("", systemImage: "plus") {
+                        if initialQuantity == nil {
+                            initialQuantity = item.quantity
+                        }
+                        item.quantity += 1
                     }
-                    item.quantity += 1
+                    .frame(width: 110, height: 44)
+
+                    Button("", systemImage: "minus") {
+                        if initialQuantity == nil {
+                            initialQuantity = item.quantity
+                        }
+                        item.quantity = max(0, item.quantity - 1)
+                    }
+                    .frame(width: 110, height: 44)
                 }
 
-                Button("Subtract one", systemImage: "minus") {
-                    if initialQuantity == nil {
-                        initialQuantity = item.quantity
-                    }
-                    item.quantity = max(0, item.quantity - 1)
-                }
+                Spacer()
 
                 Button("Cancel", systemImage: "arrow.uturn.backward") {
                     if let initialQuantity {
@@ -43,8 +49,20 @@ struct ItemDisplay: View {
                     }
                 }
                 .disabled(initialQuantity == nil)
+                .frame(width: 110, height: 44)
             }
             .buttonStyle(.bordered)
         }
     }
 }
+#Preview {
+    @Previewable @State var item = FreezerItem(
+        description: "Frozen peas",
+        quantity: 3,
+        shelf: "Top"
+    )
+
+    ItemDisplay(item: $item)
+        .padding()
+}
+
