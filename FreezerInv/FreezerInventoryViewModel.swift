@@ -10,26 +10,49 @@ class FreezerInventoryViewModel: ObservableObject {
     private var uniqueDesc: [String] = []
     private let freezerFolderName = "freezer"
     private let csvFileName = "items.csv"
+     var foundFileName = ""
+    private let bookmarkKey = "freezerFolderBookmark"
 
-    private var csvFileURL: URL? {
-        let fileManager = FileManager.default
-        guard let documentsURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
-            return nil
+    private func csvFileURL() throws -> URL {
+        guard let data = UserDefaults.standard.data(forKey: bookmarkKey) else {
+            throw CocoaError(.fileNoSuchFile)
         }
+        var isStale = false
+        #if os(macOS)
+        let folderURL = try URL(resolvingBookmarkData: data, options: .withSecurityScope,
+                                bookmarkDataIsStale: &isStale)
+        #else
+        let folderURL = try URL(resolvingBookmarkData: data, bookmarkDataIsStale: &isStale)
+        #endif
+        if isStale { try saveFolder(folderURL) }
+        return folderURL.appending(path: csvFileName)
 
-        let freezerURL = documentsURL.appendingPathComponent(freezerFolderName)
-        if !fileManager.fileExists(atPath: freezerURL.path) {
-            try? fileManager.createDirectory(at: freezerURL, withIntermediateDirectories: true)
-        }
-        return freezerURL.appendingPathComponent(csvFileName)
+//        let fileManager = FileManager.default
+//        guard let documentsURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
+//            return nil
+//        }
+//
+//        let freezerURL = documentsURL.appendingPathComponent(freezerFolderName)
+//        if !fileManager.fileExists(atPath: freezerURL.path) {
+//            try? fileManager.createDirectory(at: freezerURL, withIntermediateDirectories: true)
+//        }
+//        let fullURL = freezerURL.appendingPathComponent(csvFileName)
+//        foundFileName = sharingStatus(of: fullURL)
+//        return fullURL
     }
-
-    var exportCSVURL: URL? {
-        csvFileURL
+    private func saveFolder(_ url: URL) throws {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        #if os(macOS)
+        let data = try url.bookmarkData(options: .withSecurityScope)
+        #else
+        let data = try url.bookmarkData()
+        #endif
+        UserDefaults.standard.set(data, forKey: bookmarkKey)
     }
 
     private func ensureCSVFileExists() {
-        guard let fileURL = csvFileURL,
+        guard let fileURL = try? csvFileURL(),
               !FileManager.default.fileExists(atPath: fileURL.path) else { return }
 
         do {
@@ -40,7 +63,7 @@ class FreezerInventoryViewModel: ObservableObject {
     }
 
     private func saveItemsToCSV() {
-        guard let fileURL = csvFileURL else { return }
+        guard let fileURL = try? csvFileURL() else { return }
         let header = "id,description,quantity,shelf\n"
         let rows = items.map {
             "\($0.id.uuidString),\($0.description),\($0.quantity),\($0.shelf)"
@@ -54,20 +77,17 @@ class FreezerInventoryViewModel: ObservableObject {
     }
 
     private func loadItemsFromCSV() {
-        guard let fileURL = csvFileURL,
+        guard let fileURL = try? csvFileURL(),
               FileManager.default.fileExists(atPath: fileURL.path) else { return }
 
         do {
             let csvString = try String(contentsOf: fileURL, encoding: .utf8)
             let lines = csvString.components(separatedBy: "\n")
-            guard let header = lines.first else { return }
-            let isLegacyFormat = header.contains("itemNR") && header.contains("date")
-
             let loadedItems = lines.dropFirst().compactMap { line -> FreezerItem? in
                 let parts = line.components(separatedBy: ",")
-                let descriptionIndex = isLegacyFormat ? 2 : 1
-                let quantityIndex = isLegacyFormat ? 4 : 2
-                let shelfIndex = isLegacyFormat ? 5 : 3
+                let descriptionIndex =  1
+                let quantityIndex =  2
+                let shelfIndex =  3
 
                 guard parts.count > shelfIndex,
                       let id = UUID(uuidString: parts[0]),

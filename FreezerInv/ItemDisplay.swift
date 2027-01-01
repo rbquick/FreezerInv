@@ -16,9 +16,9 @@ struct ItemDisplay: View {
             HStack {
                 Text(item.description)
                     .font(.headline)
-                Text("Qty: \(item.quantity)")
                 Spacer()
-                Text("Shelf: \(item.shelf)")
+                Text("Qty: \(item.quantity)")
+                Text("\(item.shelf)")
             }
             .font(.subheadline)
             HStack {

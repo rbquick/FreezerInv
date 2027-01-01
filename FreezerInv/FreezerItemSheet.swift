@@ -56,8 +56,7 @@ struct FreezerItemSheet: View {
                     }
                     .padding(.vertical, 4)
                 }
-
-                TextField("Shelf", text: $item.shelf)
+                StorageLocationPicker(selection: $item.shelf)
             }
             .navigationTitle(isEditing ? "Edit Item" : "Add Item")
             .toolbar {

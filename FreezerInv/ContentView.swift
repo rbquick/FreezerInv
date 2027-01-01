@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @StateObject private var viewModel = FreezerInventoryViewModel()
+    @State private var selectedLocation = StorageLocation.freezer.rawValue
     @State private var draftItem = FreezerItem(description: "", quantity: 1, shelf: "")
     @State private var isShowingSheet = false
     @State private var editingItemID: UUID?
@@ -9,6 +10,8 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             VStack {
+                StorageLocationPicker(selection: $selectedLocation)
+
                 HStack {
                     Image(systemName: "magnifyingglass")
                     TextField("Search", text: $viewModel.searchText)
